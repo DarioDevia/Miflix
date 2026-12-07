@@ -9,8 +9,8 @@ android {
         applicationId = "ar.com.miflix.admin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "0.1.14-diagnostico"
+        versionCode = 16
+        versionName = "0.1.15-diagnostico"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

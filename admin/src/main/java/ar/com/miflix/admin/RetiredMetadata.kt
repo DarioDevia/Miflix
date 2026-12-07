@@ -23,9 +23,14 @@ object RetiredMetadata {
         else -> false
     }
     private fun containsSources(v:JsonElement):Boolean = when {v.isJsonObject -> v.asJsonObject.entrySet().any {retired(it.value) || containsSources(it.value)};v.isJsonArray ->v.asJsonArray.any {containsSources(it)};else ->retired(v)}
+    private val whitespace=Regex("\\s+")
+    private const val HEX="0123456789abcdef"
     fun hash(value:JsonElement):String {
-        val raw=if(value.isJsonPrimitive && value.asJsonPrimitive.isString) Normalizer.normalize(value.asString,Normalizer.Form.NFKC).replace(Regex("\\s+")," ").trim() else value.toString()
-        return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+        val raw=if(value.isJsonPrimitive && value.asJsonPrimitive.isString) Normalizer.normalize(value.asString,Normalizer.Form.NFKC).replace(whitespace," ").trim() else value.toString()
+        val digest=MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return CharArray(digest.size*2).also {out->digest.forEachIndexed {i,byte->
+            val b=byte.toInt() and 255;out[i*2]=HEX[b ushr 4];out[i*2+1]=HEX[b and 15]
+        }}.concatToString()
     }
     private fun trackable(v:JsonElement)=v.isJsonPrimitive && v.asJsonPrimitive.isString && v.asString.isNotBlank() && v.asString.toDoubleOrNull()==null
     fun identity(item:JsonObject)=item.text("id").ifBlank {"draft:"+item.text("_admin_metadata_recovery").ifBlank {item.text("tipo")}}
@@ -103,10 +108,12 @@ object RetiredMetadata {
             node.obj.entrySet().toList().forEach fields@{(field,value) ->
                 val path="${node.key}/$field"
                 if(field in setOf("temporadas","episodios","fuentes_metadata") || field in tags) return@fields
-                val known=trackable(value) && hash(value) in hashes || "$path|${hash(value)}" in specific
-                val receipt=verified?.text(path)==hash(value)
-                val previous=safeBaseline(path)?.first
-                val sameTrusted=previous==value
+                // Compute the same checks only when there is a restriction/receipt to compare.
+                val digest by lazy {hash(value)}
+                val known=(hashes.isNotEmpty() && trackable(value) && digest in hashes) ||
+                    (specific.isNotEmpty() && "$path|$digest" in specific)
+                val receipt=verified?.text(path)?.takeIf {it.isNotEmpty()}?.let {it==digest} ?: false
+                val sameTrusted=known && safeBaseline(path)?.first==value
                 if((path in restricted && !receipt) || (!protected(field) && known && !receipt && !sameTrusted)) strip(path,node.obj,field)
                 else if(!protected(field)) {
                     // Unknown metadata objects explicitly attributed to the retired provider are quarantined as objects.
@@ -117,7 +124,7 @@ object RetiredMetadata {
                         }}
                         else if(v.isJsonArray) {
                             val clean=JsonArray();v.asJsonArray.forEachIndexed {i,e->scrub(e,"$p/$i")?.let {clean.add(it)}};return clean
-                        } else if(trackable(v) && hash(v) in hashes) {issue(p,"Copia de un dato restringido apartada; revisar.");return null}
+                        } else if(hashes.isNotEmpty() && trackable(v) && hash(v) in hashes) {issue(p,"Copia de un dato restringido apartada; revisar.");return null}
                         return v
                     }
                     if(value.isJsonObject || value.isJsonArray) {

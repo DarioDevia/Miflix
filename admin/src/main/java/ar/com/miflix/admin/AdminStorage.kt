@@ -34,15 +34,17 @@ class AndroidStateStore(context: Context): StateStore {
     override fun archive(state:JsonObject)=archives.preserve(state)
     override fun readArchive(id:String)=archives.read(id)
     @Synchronized override fun read(): JsonObject? = try {
-        val raw=file.openRead().bufferedReader().use { it.readText() }
-        try { JsonParser.parseString(raw).asJsonObject.also { saved -> saved.get("catalog")?.let { CatalogRules.parse(it.toString()) } } }
+        val raw=StartupDiagnostics.measure("local_file_read") {file.openRead().bufferedReader().use { it.readText() }}
+        try { StartupDiagnostics.measure("local_json_parse") {JsonParser.parseString(raw).asJsonObject}.also { saved -> saved.get("catalog")?.let { StartupDiagnostics.measure("local_store_validation") {CatalogRules.parse(it.toString())} } } }
         catch(e: Exception) { recovery.writeText(raw);throw e }
     }
         catch (_: java.io.FileNotFoundException) { null }
     @Synchronized override fun write(state: JsonObject) {
+        val started=StartupDiagnostics.now()
         val out=file.startWrite()
         try { out.write(state.toString().toByteArray());file.finishWrite(out) }
         catch (e: Exception) { file.failWrite(out);throw e }
+        finally {StartupDiagnostics.finish("local_atomic_write",started)}
     }
 }
 

@@ -11,18 +11,19 @@ interface AdminRemote {
     fun publish(catalog: JsonObject)
 }
 class HttpAdminRemote(private val config: AdminConfig, private val client: OkHttpClient =
-    OkHttpClient.Builder().callTimeout(25,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()): AdminRemote {
+    OkHttpClient.Builder().eventListenerFactory {StartupHttpTiming()}.callTimeout(25,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()): AdminRemote {
     private fun request(path: String, body: JsonObject? = null): JsonObject {
         val builder=Request.Builder().url(config.baseUrl+path).header("Authorization","Bearer ${config.token}").header("Cache-Control","no-cache")
         if(body!=null) builder.put(body.toString().toRequestBody("application/json".toMediaType()))
         try {
-            return client.newCall(builder.build()).execute().use { response ->
+            return StartupDiagnostics.measure("http_headers") {client.newCall(builder.build()).execute()}.use { response ->
                 if(response.code in setOf(401,403)) throw SecurityException("El servidor rechazó la credencial administrativa.")
                 check(response.isSuccessful) { when(response.code) {
                     401,403 -> "El servidor rechazó la credencial administrativa."
                     404 -> "El servidor no tiene instalada esta función administrativa (HTTP 404)."
                     else -> "El servidor respondió HTTP ${response.code}."
                 } }
+                val bodyStarted=StartupDiagnostics.now()
                 val stream=response.body?.byteStream() ?: error("Respuesta vacía.")
                 val out=java.io.ByteArrayOutputStream()
                 val buffer=ByteArray(8192)
@@ -32,14 +33,18 @@ class HttpAdminRemote(private val config: AdminConfig, private val client: OkHtt
                     out.write(buffer,0,n)
                 }
                 val bytes=out.toByteArray()
+                StartupDiagnostics.finish("http_download",bodyStarted)
                 check(bytes.size <= CatalogRules.MAX_BYTES) { "Respuesta demasiado grande." }
-                try { JsonParser.parseString(String(bytes,Charsets.UTF_8)).asJsonObject } catch (_: Exception) { error("El servidor devolvió una respuesta inválida.") }
+                try { StartupDiagnostics.measure("http_json_parse") {JsonParser.parseString(String(bytes,Charsets.UTF_8)).asJsonObject} } catch (_: Exception) { error("El servidor devolvió una respuesta inválida.") }
             }
         } catch(e: SecurityException) { throw e }
         catch(e: IllegalStateException) { throw e }
         catch (_: Exception) { error("No fue posible completar la conexión. Revisá Internet y reintentá.") }
     }
-    override fun download(): JsonObject = CatalogRules.parse(request("/catalogo.json").toString())
+    override fun download(): JsonObject {
+        val json=request("/catalogo.json")
+        return StartupDiagnostics.measure("http_catalog_validation") {CatalogRules.parse(json.toString())}
+    }
     override fun publish(catalog: JsonObject) { check(request("/admin/catalogo",CatalogCollections.without(CatalogRules.publicCopy(catalog))).get("ok")?.asBoolean == true) { "El servidor no confirmó la publicación." } }
 
 }
@@ -49,7 +54,7 @@ class AdminRepository(private val store: StateStore) {
     var recoveryNotice: String = ""
         private set
     var state: JsonObject = try {
-        (store.read() ?: JsonObject()).also { saved -> saved.get("catalog")?.let { CatalogRules.parse(it.toString()) } }
+        (StartupDiagnostics.measure("state_store_read") {store.read()} ?: JsonObject()).also { saved -> saved.get("catalog")?.let { StartupDiagnostics.measure("local_catalog_validation") {CatalogRules.parse(it.toString())} } }
     } catch (_: Exception) {
         recoveryNotice="La copia local no pudo leerse. Se necesita descargar un catálogo válido antes de editar."
         JsonObject()
@@ -65,7 +70,7 @@ class AdminRepository(private val store: StateStore) {
     init {
         try {
             val retired=prepare(state,null)
-            val migrated=AdminCheckpoints.migrate(retired)
+            val migrated=StartupDiagnostics.measure("checkpoint_migration") {AdminCheckpoints.migrate(retired)}
             if (migrated != state) {store.write(migrated);state=migrated}
         } catch (_: Exception) {
             checkpointsReady = false
@@ -78,7 +83,7 @@ class AdminRepository(private val store: StateStore) {
     val pending: Boolean get()=state.get("pending")?.asBoolean == true
     val lastSync: String get()=state.text("last_sync")
     private fun prepare(next:JsonObject,previous:JsonObject?=state):JsonObject {
-        val result=RetiredMetadata.migrate(next,previous)
+        val result=StartupDiagnostics.measure("historical_migration") {RetiredMetadata.migrate(next,previous)}
         if(!result.changed) return next
         val id=store.archive(next) // durable, immutable snapshot BEFORE changing any active value
         result.state.get("catalog")?.takeIf {it.isJsonObject}?.let {CatalogRules.parse(it.toString())}
@@ -92,20 +97,22 @@ class AdminRepository(private val store: StateStore) {
     fun refresh(remote: AdminRemote, discard: Boolean = false): String {
         writable=false
         check(checkpointsReady) { recoveryNotice }
-        val incoming=remote.download() // old state remains untouched until the entire response validates
-        CatalogRules.parse(incoming.toString())
+        val incoming=StartupDiagnostics.measure("remote_download_total") {remote.download()} // old state remains untouched until the entire response validates
+        StartupDiagnostics.measure("remote_catalog_validation") {CatalogRules.parse(incoming.toString())}
         if(pending && !discard) {
             val base=state.get("base")?.takeIf { it.isJsonObject }?.asJsonObject
             check(base!=null && CatalogCollections.fingerprint(incoming)==CatalogCollections.fingerprint(base)) {
                 "El remoto cambió y tenés trabajo pendiente. Conservamos tu copia; sincronizá desde el dispositivo correcto o descartá explícitamente para descargar."
             }
         }
+        val copiesStarted=StartupDiagnostics.now()
         val next=state.deepCopy()
         if(!pending || discard) { next.add("catalog",incoming.deepCopy());next.add("base",incoming.deepCopy());next.addProperty("pending",false) }
         else {
             next.add("catalog",CatalogCollections.carry(catalog!!,incoming))
             next.add("base",CatalogCollections.carry(state.getAsJsonObject("base"),incoming))
         }
+        StartupDiagnostics.finish("refresh_state_copies",copiesStarted)
         next.addProperty("last_download",now())
         commit(next);writable=true
         return ""

@@ -1,0 +1,16 @@
+{
+  "applicationId": "ar.com.miflix.admin",
+  "versionName": "0.1.15-diagnostico",
+  "versionCode": 16,
+  "certificate_sha256": "C5125975AC14BCD11FFB402158BA112F0E72C92B87DF268B56B77F810CAFD49B",
+  "apk_sha256": "e3da34c194648a1a625bbe6642f623aa825784a740ad408ed05c6abae49bab30",
+  "bytes": 6908502,
+  "zipalign": true,
+  "v2": true,
+  "v3": true,
+  "zip_crc": true,
+  "same_unsigned_payload": true,
+  "debuggable": false,
+  "testOnly": false,
+  "known_secret_marker_scan": "passed; signature key containers and test markers only, not universal detection"
+}

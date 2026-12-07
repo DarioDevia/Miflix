@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 import com.google.gson.*
 
 class AdminViewModel(app: Application): AndroidViewModel(app) {
+    private val constructionStarted=StartupDiagnostics.now()
     private val secure=SecureConfig(app)
     var providerStatus by mutableStateOf("Conexión sin comprobar."); private set
     var testingProvider by mutableStateOf(false); private set
@@ -36,9 +37,9 @@ class AdminViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     fun leaveProviders() {providerTestGeneration++;providerTestJob?.cancel();providerTestCancel?.invoke();providerTestCancel=null;testingProvider=false;screen="config"}
-    val collections=CollectionController(app,viewModelScope,{config},{catalog})
-    private val repo=AdminRepository(AndroidStateStore(app))
-    var config by mutableStateOf(secure.load()); private set
+    val collections=StartupDiagnostics.measure("collections_initialize") {CollectionController(app,viewModelScope,{config},{catalog})}
+    private val repo=StartupDiagnostics.measure("repository_initialize") {AdminRepository(AndroidStateStore(app))}
+    var config by mutableStateOf(StartupDiagnostics.measure("configuration_load") {secure.load()}); private set
     private val persistenceScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val persistence=DraftPersistence(persistenceScope,save={value,paths -> repo.persistDraft(value,paths)},onError={error ->
         persistenceScope.launch(Dispatchers.Main.immediate) {message="No se pudo conservar el borrador: ${error.message.orEmpty()}. La edición sigue en memoria; reintentá antes de cerrar."}
@@ -48,6 +49,8 @@ class AdminViewModel(app: Application): AndroidViewModel(app) {
         get()=screenState
         set(value) {if(value!=screenState) persistence.flushSoon();screenState=value}
     var category by mutableStateOf("pelicula")
+    private var refreshStarted=0L
+    var refreshing by mutableStateOf(false);private set
     var busy by mutableStateOf(false);private set
     var message by mutableStateOf("");private set
     var revision by mutableStateOf(0);private set
@@ -100,6 +103,7 @@ class AdminViewModel(app: Application): AndroidViewModel(app) {
     }
     init {
         try {RetiredCredentials.remove(app)} catch(_:Exception) {credentialCleanupNotice="No se pudo terminar de retirar la credencial del proveedor eliminado. La configuración Cloudflare/TMDB permanece intacta; reintentá al abrir Admin."}
+        StartupDiagnostics.finish("viewmodel_construct",constructionStarted)
         if(config==null) screen="config" else refresh()
     }
     private fun work(task: () -> Unit,success: () -> Unit = {}) {
@@ -107,8 +111,13 @@ class AdminViewModel(app: Application): AndroidViewModel(app) {
         busy=true;message=""
         viewModelScope.launch {
             try { persistence.command {task()};revision++;success() }
+            catch(e:CancellationException) {throw e}
             catch(e:Exception) {message=e.message ?: "No se pudo completar la operación.";revision++}
-            finally {busy=false;if(screen=="startup") screen="home"}
+            finally {
+                val wasRefreshing=refreshing
+                busy=false;refreshing=false;if(screen=="startup") screen="home"
+                if(wasRefreshing) StartupDiagnostics.finish(if(repo.writable) "editor_enabled" else "refresh_failed",refreshStarted)
+            }
         }
     }
     fun configure(base: String,token: String,tmdb: String) {
@@ -120,15 +129,28 @@ class AdminViewModel(app: Application): AndroidViewModel(app) {
         } catch(e:Exception) {message=e.message.orEmpty()}
     }
     fun refresh(discard: Boolean=false) {
+        if(busy) return
         if(config==null) {screen="config";return}
-        screen="startup"
+        // Capture Compose state on the caller (Main), never inside persistence.command's IO task.
+        val service=remote()
+        screen=if(catalog!=null) "home" else "startup"
+        refreshing=true
+        refreshStarted=StartupDiagnostics.now()
         var notice=""
-        work({notice=repo.refresh(remote(),discard)},{
-            screen="home";message="${repo.recoveryNotice} Catálogo actualizado · ${CatalogRules.items(repo.catalog!!).size} títulos. $notice".trim()
+        work({notice=repo.refresh(service,discard)},{
+            if(screen=="startup") screen="home"
+            // A detail opened from the local copy must use the newly validated record before editing.
+            selected?.let {local ->
+                selected=CatalogRules.items(repo.catalog!!).singleOrNull {it.text("id")==local.text("id")}
+                if(selected==null && screen=="detail") screen="list"
+            }
+            message="${repo.recoveryNotice} Catálogo actualizado · ${CatalogRules.items(repo.catalog!!).size} títulos. $notice".trim()
         })
     }
     fun sync() {
-        work({repo.publish(remote())},{message="Sincronización del catálogo confirmada."})
+        if(busy) return
+        val service=remote()
+        work({repo.publish(service)},{message="Sincronización del catálogo confirmada."})
     }
     fun openCategory(type: String) {category=type;screen="list"}
     fun select(item: JsonObject) {selected=item;screen="detail"}

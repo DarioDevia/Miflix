@@ -29,8 +29,13 @@ class MainActivity: ComponentActivity() {
     private val model: AdminViewModel by viewModels()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val started=StartupDiagnostics.now()
+        // Create observable state outside the first, still-unapplied Compose snapshot.
+        val readyModel=model
         if(savedInstanceState==null) receive(intent)
-        setContent {MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFF38BDF8),background=Color(0xFF111827),surface=Color(0xFF1F2937))) {AdminApp(model)}}
+        setContent {
+            DisposableEffect(readyModel) {StartupDiagnostics.finish("first_composition",started);onDispose {}}
+            MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFF38BDF8),background=Color(0xFF111827),surface=Color(0xFF1F2937))) {AdminApp(readyModel)}}
     }
     override fun onStop() {model.background();super.onStop()}
     override fun onNewIntent(intent: Intent) {super.onNewIntent(intent);setIntent(intent);receive(intent)}
@@ -51,19 +56,19 @@ class MainActivity: ComponentActivity() {
         if(vm.screen=="directPreview") {if(!vm.busy) vm.cancelDirectPreview();return@BackHandler}
         if(vm.screen=="providers") {vm.leaveProviders();return@BackHandler}
         if(vm.screen=="collections") {if(vm.collections.page!="list") vm.collections.openList() else vm.screen="home";return@BackHandler}
-        if(vm.busy) return@BackHandler
+        if(vm.busy && !vm.refreshing) return@BackHandler
         vm.screen=when(vm.screen) {"review","search","enrichment" ->"home";"detail" ->"list";else ->"home"}
     }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("MiFlix Admin",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-                if(vm.screen!="startup") TextButton(onClick={if(vm.screen in setOf("recoverySearch","recoveryPreview")) vm.cancelRecovery();if(vm.screen=="providers") vm.leaveProviders();if(vm.screen=="collections") vm.collections.openList();vm.screen="home"},enabled=!vm.busy) {Text("Inicio")}
+                if(vm.screen!="startup") TextButton(onClick={if(vm.screen in setOf("recoverySearch","recoveryPreview")) vm.cancelRecovery();if(vm.screen=="providers") vm.leaveProviders();if(vm.screen=="collections") vm.collections.openList();vm.screen="home"},enabled=!vm.busy || vm.refreshing) {Text("Inicio")}
             }
             if(vm.message.isNotBlank()) Text(vm.message,Modifier.fillMaxWidth().background(Color(0xFF263449)).padding(12.dp),style=MaterialTheme.typography.bodyMedium)
             if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(!vm.writable && vm.screen !in setOf("startup","config")) {
-                Text("SIN SINCRONIZAR · solo lectura",Modifier.padding(12.dp),color=Color(0xFFFBBF24))
+                Text(if(vm.refreshing) "COPIA LOCAL · comprobando remoto · solo lectura" else "SIN SINCRONIZAR · copia local de solo lectura",Modifier.padding(12.dp),color=Color(0xFFFBBF24))
             }
             Box(Modifier.weight(1f)) {
                 when(vm.screen) {
@@ -135,11 +140,12 @@ class MainActivity: ComponentActivity() {
             OutlinedButton(onClick={vm.screen="retiredMetadata"},enabled=!vm.busy,modifier=Modifier.fillMaxWidth()) {Text("Revisión de metadatos históricos · ${vm.cleanupIssues.size}")}
         }
         if(vm.credentialCleanupNotice.isNotBlank()) Text(vm.credentialCleanupNotice)
+        if(vm.refreshing) Text("Comprobando el catálogo remoto. Podés consultar la copia local; la edición sigue bloqueada.")
         Text(if(vm.writable) {if(vm.pending) "CAMBIOS PENDIENTES" else "✓ Sincronizado"} else "SIN SINCRONIZAR",style=MaterialTheme.typography.titleMedium,color=if(vm.pending) Color(0xFFFBBF24) else MaterialTheme.colorScheme.primary)
         Text("${catalog?.let {CatalogRules.items(it).size} ?: 0} títulos",style=MaterialTheme.typography.headlineMedium)
         listOf("pelicula" to "Películas","serie" to "Series","anime" to "Anime").forEach {(type,label) ->
             val count=catalog?.let {CatalogRules.items(it).count {x->x.text("tipo")==type}} ?:0
-            OutlinedButton(onClick={vm.openCategory(type)},modifier=Modifier.fillMaxWidth(),enabled=catalog!=null && !vm.busy) {Text("$label · $count")}
+            OutlinedButton(onClick={vm.openCategory(type)},modifier=Modifier.fillMaxWidth(),enabled=catalog!=null && (!vm.busy || vm.refreshing)) {Text("$label · $count")}
         }
         OutlinedButton(onClick={vm.collections.openList();vm.screen="collections"},enabled=!vm.busy,modifier=Modifier.fillMaxWidth()) {Text("Colecciones · administración local")}
         if(vm.draft!=null) OutlinedButton(onClick={vm.resumeDraft()},enabled=!vm.busy,modifier=Modifier.fillMaxWidth()) {Text("Continuar revisión guardada")}
