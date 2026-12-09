@@ -63,23 +63,23 @@ class IptvModel(app:Application):AndroidViewModel(app) {
     fun importUrl(name:String,url:String,country:String="") {
         run("Importando lista y consultando identificación…") {
             require(name.trim().isNotBlank() && name.length<=100) {"Ingresá un nombre de lista (hasta 100 caracteres)."}
-            val entries=withContext(Dispatchers.IO) {M3u.parse(fetcher.get(url.trim()),country.trim())}
+            val entries=withContext(Dispatchers.IO) {parse(fetcher.get(url.trim()),country.trim())}
             val d=directory();ensureActiveContext()
-            withContext(Dispatchers.IO) {repo.replace(Source(name=name.trim(),location=url.trim(),country=country.trim().uppercase()),entries,d)}
+            withContext(Dispatchers.IO) {repo.replace(Source(name=name.trim(),location=url.trim(),country=country.trim().uppercase(),importSummary=entries.summary),entries.entries,d)}
         }
     }
     fun importFile(uri:Uri,sourceId:String?=null) {
         run("Leyendo archivo e identificando canales…") {
             val source=library.sources.find {it.id==sourceId} ?: Source(name="Lista importada")
-            val entries=withContext(Dispatchers.IO) {getApplication<Application>().contentResolver.openInputStream(uri)?.use {M3u.parse(SafeNetwork.bounded(it,MAX_BYTES),source.country)} ?: error("No se pudo abrir el archivo seleccionado.")}
-            val d=directory();ensureActiveContext();withContext(Dispatchers.IO) {repo.replace(source,entries,d)}
+            val entries=withContext(Dispatchers.IO) {getApplication<Application>().contentResolver.openInputStream(uri)?.use {parse(SafeNetwork.bounded(it,MAX_BYTES),source.country)} ?: error("No se pudo abrir el archivo seleccionado.")}
+            val d=directory();ensureActiveContext();withContext(Dispatchers.IO) {repo.replace(source.copy(importSummary=entries.summary),entries.entries,d)}
         }
     }
     fun update(source:Source) {
         run("Actualizando ${source.name}…") {
             try {
-                val entries=withContext(Dispatchers.IO) {M3u.parse(fetcher.get(source.location),source.country)}
-                val d=directory();ensureActiveContext();withContext(Dispatchers.IO) {repo.replace(source,entries,d)}
+                val entries=withContext(Dispatchers.IO) {parse(fetcher.get(source.location),source.country)}
+                val d=directory();ensureActiveContext();withContext(Dispatchers.IO) {repo.replace(source.copy(importSummary=entries.summary),entries.entries,d)}
             } catch(e:CancellationException) {throw e}
             catch(e:Exception) {
                 withContext(Dispatchers.IO) {repo.noteError(source.id,"Falló la actualización. Se conserva la última lista válida.")}
@@ -94,4 +94,9 @@ class IptvModel(app:Application):AndroidViewModel(app) {
     fun editChannel(id:String,edit:Correction)=run("Conservando corrección manual…") {withContext(Dispatchers.IO) {repo.correction(id,edit)}}
     fun filter(source:String=library.preferences.sourceFilter,category:String=library.preferences.categoryFilter)=run("Aplicando filtro…") {withContext(Dispatchers.IO) {repo.preferences(Preferences(source,category))}}
     private suspend fun ensureActiveContext() {currentCoroutineContext().ensureActive()}
+    private suspend fun parse(bytes:ByteArray,country:String):ParsedPlaylist {
+        val job=currentCoroutineContext()[Job]
+        return M3u.parseReport(bytes,country) {job?.isActive==false}
+    }
+
 }

@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=MiFlix IPTV Experimental, O=MiFlix Experimental, C=AR
+Signer #1 certificate SHA-256 digest: b7b62cb9efc111fc0a7b5792ee187c7c2d7cda181bc887b9f72d94786a521d41
+Signer #1 certificate SHA-1 digest: dc3bf6c28532bbb4f935d209df2a237d4a7e32e1
+Signer #1 certificate MD5 digest: 2b29bf8893152640194cd1e1367405c7
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: c5213d7671e230ded5b5387225aa0c673bc6dee54609c229bc05e516d67a0271
+Signer #1 public key SHA-1 digest: 4dbdee44a13ad06e0aaa30874dd4d437bcc9c4e7
+Signer #1 public key MD5 digest: 7e7d85fb0aa9207dd1af8fb2ecaf21b3

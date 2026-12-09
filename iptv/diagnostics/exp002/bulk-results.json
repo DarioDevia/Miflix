@@ -1,0 +1,37 @@
+[
+  {
+    "signals": 250,
+    "parse_ms": 108.017191,
+    "identify_persist_ms": 87.076094,
+    "json_bytes": 175023,
+    "retained_channels": 250
+  },
+  {
+    "signals": 2500,
+    "parse_ms": 58.123803,
+    "identify_persist_ms": 126.494188,
+    "json_bytes": 1766525,
+    "retained_channels": 2500
+  },
+  {
+    "signals": 10000,
+    "parse_ms": 196.844586,
+    "identify_persist_ms": 229.544007,
+    "json_bytes": 7091527,
+    "retained_channels": 10000
+  },
+  {
+    "signals": 15000,
+    "parse_ms": 102.802588,
+    "identify_persist_ms": 239.451309,
+    "json_bytes": 10681527,
+    "retained_channels": 15000
+  },
+  {
+    "signals": 25000,
+    "parse_ms": 165.668925,
+    "identify_persist_ms": 401.413559,
+    "json_bytes": 17861527,
+    "retained_channels": 25000
+  }
+]

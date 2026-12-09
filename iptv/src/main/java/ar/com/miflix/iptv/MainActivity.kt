@@ -28,6 +28,7 @@ class MainActivity:ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
+        requestedOrientation=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         val ready=model
         setContent {MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFF38BDF8),background=Color(0xFF0C1220),surface=Color(0xFF172238))) {
             App(ready) {id->replacingSource=id;openFile.launch(arrayOf("*/*"))}
@@ -105,6 +106,7 @@ class MainActivity:ComponentActivity() {
             Row(verticalAlignment=Alignment.CenterVertically) {Text(s.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Switch(s.enabled,{vm.enable(s.id,it)},enabled=!vm.busy)}
             Text("${s.entries.size} señales · ${if(s.location.isBlank()) "Archivo local" else "URL HTTPS"}",style=MaterialTheme.typography.bodySmall)
             if(s.updated.isNotBlank()) Text("Actualizada: ${s.updated}",style=MaterialTheme.typography.bodySmall)
+            s.importSummary?.let {Text(it.description(),style=MaterialTheme.typography.bodySmall);if(it.ignoredOptions>0) Text("${it.ignoredOptions} opciones de otros reproductores no aplicadas.",style=MaterialTheme.typography.bodySmall)}
             if(s.error.isNotBlank()) Text(s.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
             Row {TextButton(onClick={if(s.location.isBlank()) openFile(s.id) else vm.update(s)},enabled=!vm.busy) {Text("Actualizar")};TextButton(onClick={rename=s},enabled=!vm.busy) {Text("Renombrar")};TextButton(onClick={remove=s},enabled=!vm.busy) {Text("Eliminar")}}
             Row(verticalAlignment=Alignment.CenterVertically) {Switch(s.allowHttp,{if(it) httpConsent=s else vm.allowHttp(s.id,false)},enabled=!vm.busy);Text("Permitir señales HTTP sin cifrado",style=MaterialTheme.typography.bodySmall)}

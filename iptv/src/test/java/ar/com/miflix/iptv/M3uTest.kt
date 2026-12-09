@@ -11,7 +11,7 @@ class M3uTest {
     @Test fun noHeaderRejected() {assertThrows(IllegalArgumentException::class.java){parse("#EXTINF:-1,X\nhttps://example.test/x")}}
     @Test fun fakeHeaderRejected() {assertThrows(IllegalArgumentException::class.java){parse(playlist().replace("#EXTM3U","#EXTM3Uevil"))}}
     @Test fun missingUrlRejected() {assertThrows(IllegalArgumentException::class.java){parse("#EXTM3U\n#EXTINF:-1,X")}}
-    @Test fun missingInfoRejected() {assertThrows(IllegalStateException::class.java){parse("#EXTM3U\nhttps://example.test/x")}}
+    @Test fun missingInfoRejected() {assertThrows(IllegalArgumentException::class.java){parse("#EXTM3U\nhttps://example.test/x")}}
     @Test fun malformedDurationRejected() {assertThrows(IllegalArgumentException::class.java){parse(playlist().replace(":-1",":oops"))}}
     @Test fun attributesAndQuality() {val e=parse(playlist("tvg-id=\"Example.ar\" tvg-name=\"Nombre TV\" tvg-logo=\"https://example.test/a.png\" group-title=\"Noticias\" tvg-country=\"AR\"","Nombre HD")).single();assertEquals("Example.ar",e.tvgId);assertEquals("Nombre TV",e.tvgName);assertEquals("https://example.test/a.png",e.logo);assertEquals("Noticias",e.group);assertEquals("AR",e.country);assertEquals("HD",e.quality)}
     @Test fun quotedCommaAndEmptyAttributes() {assertEquals("News, Local",parse(playlist("tvg-id=\"\" group-title=\"News, Local\"")).single().group)}
@@ -30,4 +30,13 @@ class M3uTest {
     @Test fun largeListAndChannelLimit() {val s=buildString {append("#EXTM3U\n");repeat(MAX_CHANNELS) {append("#EXTINF:-1,C$it\nhttps://example.test/$it\n")}};assertEquals(MAX_CHANNELS,parse(s).size);assertThrows(IllegalArgumentException::class.java){parse(s+"#EXTINF:-1,Overflow\nhttps://example.test/overflow\n")}}
     @Test fun httpStreamAcceptedButHttpsImportPolicyIndependent() {assertTrue(parse(playlist(url="http://example.test/x")).single().url.startsWith("http:"));assertFalse(SafeNetwork.valid("http://example.test/list",true))}
     @Test fun countryFallbackOnlyWhenMissing() {val a=M3u.parse(playlist().toByteArray(),"AR");assertEquals("AR",a.single().country);assertEquals("CL",M3u.parse(playlist("tvg-country=CL").toByteArray(),"AR").single().country)}
+    @Test fun unsupportedRowsDoNotAbortCompatibleRows() {val p=playlist()+"#EXTINF:-1,Unsupported\nrtmp://example.test/live\n#EXTINF:-1,Other\nsrt://example.test/live\n";val r=M3u.parseReport(p.toByteArray());assertEquals(1,r.entries.size);assertEquals(2,r.summary.skipped);assertEquals(2,r.summary.reasons["Protocolo no compatible"])}
+    @Test fun malformedMetadataAndMissingUrlsRecoverAtNextEntry() {val p="#EXTM3U\n#EXTINF:oops,Bad\nhttps://example.test/bad\n#EXTINF:-1,No URL\n"+playlist().substringAfter('\n');val r=M3u.parseReport(p.toByteArray());assertEquals(1,r.entries.size);assertEquals(2,r.summary.skipped)}
+    @Test fun freeTvHeaderAndNoPublicStreamAreHandledWithoutEpgDownload() {val p=playlist().replace("#EXTM3U","#EXTM3U x-tvg-url=\"https://example.test/guide.xml,https://example.test/other.xml\"")+"#EXTINF:-1,Offline\n[NO PUBLIC STREAM]\n";val r=M3u.parseReport(p.toByteArray());assertEquals(1,r.entries.size);assertEquals(1,r.summary.skipped);assertEquals(1,r.summary.reasons["Sin señal pública"])}
+    @Test fun issueReportNeverIncludesAddressesTokensOrNames() {val p=playlist()+"#EXTINF:-1,private-name\nhttps://user:pass@example.test/live?token=secret-value\n";val r=M3u.parseReport(p.toByteArray());val raw=r.summary.toString();assertFalse(raw.contains("secret-value"));assertFalse(raw.contains("private-name"));assertFalse(raw.contains("example.test"))}
+    @Test fun importReportsDuplicatesAndIgnoredHeaders() {val p=playlist("http-user-agent=\"private\"");val r=M3u.parseReport((p+p.substringAfter('\n')).toByteArray());assertEquals(1,r.summary.duplicates);assertEquals(2,r.summary.ignoredOptions)}
+    @Test fun parserCancellationAbortsBeforeReturningPartialImport() {var lines=0;assertThrows(java.util.concurrent.CancellationException::class.java){M3u.parseReport((playlist()+playlist().substringAfter('\n')).toByteArray(),"") {++lines>2}}}
+    @Test fun reportExamplesAreBounded() {val p=playlist()+buildString {repeat(100) {append("#EXTINF:-1,Invalid\nrtmp://example.test/$it\n")}};val r=M3u.parseReport(p.toByteArray());assertEquals(100,r.summary.skipped);assertEquals(20,r.summary.examples.size)}
+    @Test fun twentyFiveThousandEntriesAreSupported() {val p=buildString {append("#EXTM3U\n");repeat(25000) {append("#EXTINF:-1,C$it\nhttps://example.test/$it.m3u8\n")}};assertEquals(25000,M3u.parseReport(p.toByteArray()).summary.accepted)}
+
 }

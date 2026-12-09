@@ -1,3 +1,11 @@
+# Versión actual: 0.1.1-experimental / código 2 — EXP-002
+
+La estabilización y sus resultados están en [exp002-stabilization.md](exp002-stabilization.md). Mantiene applicationId y certificado experimental de 0.1.0.
+
+Los límites actuales son 16 MiB/30.000 entradas por lista; se omiten entradas incompatibles con informe. Reproducción horizontal y diagnóstico de errores ampliados. El documento siguiente describe la fase 1 original: sus límites y estado de orientación fueron actualizados por EXP-002. EXP-002B queda [planificado, sin iniciar](planned/EXP-002B-requisitos.md).
+
+---
+
 # MiFlix IPTV 0.1.0 — Fase 1 experimental
 
 Aplicación Android independiente. `ar.com.miflix.iptv.experimental`, código 1,

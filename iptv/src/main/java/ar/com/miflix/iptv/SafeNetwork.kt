@@ -19,6 +19,7 @@ object SafeNetwork {
         return OkHttpClient.Builder().callTimeout(timeoutSeconds,TimeUnit.SECONDS).connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS)
             .followSslRedirects(false).followRedirects(true).addInterceptor(policy).addNetworkInterceptor(policy).build()
     }
+    fun playbackClient(allowHttp:Boolean=false)=client(allowHttp).newBuilder().callTimeout(0,TimeUnit.MILLISECONDS).build()
     fun bounded(input:InputStream,limit:Int):ByteArray {
         val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
         while(true) {val n=input.read(buffer,0,minOf(buffer.size,limit+1-out.size()));if(n<0) break;out.write(buffer,0,n);require(out.size()<=limit) {"El recurso supera el tamaño permitido."}}

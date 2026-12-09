@@ -35,4 +35,16 @@ class NetworkTest {
     @Test fun cancelledFetcherCannotStartFollowingDirectoryRequests() {val f=fetch();f.cancel();assertThrows(java.util.concurrent.CancellationException::class.java){f.get(server.url("/next").toString())};assertEquals(0,server.requestCount);f.reset();server.enqueue(MockResponse().setBody("ok"));assertEquals("ok",f.get(server.url("/next").toString()).toString(Charsets.UTF_8))}
     @Test fun cancellingAnActiveRequestReleasesItPromptly() {val f=fetch();server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));val done=java.util.concurrent.CountDownLatch(1);val worker=Thread {try {f.get(server.url("/wait").toString())} catch(_:Exception) {} finally {done.countDown()}};worker.start();assertNotNull(server.takeRequest(3,TimeUnit.SECONDS));f.cancel();assertTrue(done.await(3,TimeUnit.SECONDS));worker.join()}
 
+    @Test fun progressivePlaybackDoesNotInheritTotalImportTimeout() {
+        MockWebServer().use {plain->plain.start()
+            val request=Request.Builder().url(plain.url("/continuous")).build()
+            plain.enqueue(MockResponse().setBody("abcdefghijklmnop").throttleBody(1,40,TimeUnit.MILLISECONDS))
+            val timed=SafeNetwork.client(true).newBuilder().callTimeout(120,TimeUnit.MILLISECONDS).build()
+            assertThrows(java.io.IOException::class.java){timed.newCall(request).execute().use {it.body!!.string()}}
+            plain.enqueue(MockResponse().setBody("abcdefghijklmnop").throttleBody(1,40,TimeUnit.MILLISECONDS))
+            val live=SafeNetwork.playbackClient(true);assertEquals(0,live.callTimeoutMillis);assertEquals(10000,live.connectTimeoutMillis);assertEquals(15000,live.readTimeoutMillis)
+            live.newCall(request).execute().use {assertEquals("abcdefghijklmnop",it.body!!.string())}
+        }
+    }
+
 }

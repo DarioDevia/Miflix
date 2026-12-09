@@ -1,0 +1,2 @@
+IPTV-Mundial.m3u: bytes=2621240, declared=11465, accepted=11451, omitted=14, duplicates=0, reasons={Protocolo no compatible=14}, ms=503.63255
+free-tv-original.m3u8: bytes=585656, declared=2190, accepted=2181, omitted=9, duplicates=0, reasons={Protocolo no compatible=3, Sin señal pública=6}, ms=72.646701

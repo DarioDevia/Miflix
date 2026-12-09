@@ -1,0 +1,102 @@
+{
+  "base": "9783aa53a015712cab93db35a9a5b64bdb689d85",
+  "applicationId": "ar.com.miflix.iptv.experimental",
+  "versionName": "0.1.1-experimental",
+  "versionCode": 2,
+  "minSdk": 26,
+  "targetSdk": 34,
+  "zipalign": true,
+  "crc": true,
+  "signature_v2": true,
+  "signature_v3": true,
+  "signing": "Original IPTV experimental certificate from 0.1.0 preserved; no new key.",
+  "certificate_sha256": "B7B62CB9EFC111FC0A7B5792EE187C7C2D7CDA181BC887B9F72D94786A521D41",
+  "apk_sha256": "98772506524cd176d34781950c140297ea4eabc30a2683b29fdc2be4ed20c0da",
+  "apk_bytes": 9327475,
+  "payload_matches_unsigned": true,
+  "hls_classes_present": true,
+  "tdlib_and_other_miflix_app_classes_absent": true,
+  "known_marker_scan": "passed; limited scan, not a universal secret detector",
+  "physical_validation": "pending Samsung",
+  "tests": {
+    "debug": {
+      "tests": 94,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "release": {
+      "tests": 94,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "lint": {
+    "debug": [
+      {
+        "id": "ObsoleteLintCustomCheck",
+        "severity": "Warning",
+        "message": "Library lint checks reference invalid APIs; these checks **will be skipped**!\n\nLint found an issue registry (`androidx.compose.runtime.lint.RuntimeIssueRegistry`)\nwhich contains some references to invalid API:\norg.jetbrains.kotlin.analysis.api.session.KtAnalysisSessionProvider: org.jetbrains.kotlin.analysis.api.lifetime.KtLifetimeTokenFactory getTokenFactory()\n(Referenced from androidx/compose/runtime/lint/AutoboxingStateCreationDetector.class)\n\nTherefore, this lint check library is **not** included\nin analysis. This affects the following lint checks:\n`AutoboxingStateValueProperty`\n`AutoboxingStateCreation`\n`CoroutineCreationDuringComposition`\n`FlowOperatorInvokedInComposition`\n`ComposableLambdaParameterNaming`\n`ComposableLambdaParameterPosition`\n`ComposableNaming`\n`StateFlowValueCalledInComposition`\n`CompositionLocalNaming`\n`MutableCollectionMutableState`\n`ProduceStateDoesNotAssignValue`\n`RememberReturnType`\n`OpaqueUnitKey`\n`UnrememberedMutableState`\n\nTo use this lint check, upgrade to a more recent version\nof the library."
+      },
+      {
+        "id": "UnusedAttribute",
+        "severity": "Warning",
+        "message": "Attribute `dataExtractionRules` is only used in API level 31 and higher (current min is 26)"
+      },
+      {
+        "id": "GradleDependency",
+        "severity": "Warning",
+        "message": "A newer version of androidx.activity:activity-compose than 1.8.2 is available: 1.13.0"
+      },
+      {
+        "id": "SourceLockedOrientationActivity",
+        "severity": "Warning",
+        "message": "You should not lock orientation of your activities, so that you can support a good user experience for any device or orientation"
+      },
+      {
+        "id": "SourceLockedOrientationActivity",
+        "severity": "Warning",
+        "message": "You should not lock orientation of your activities, so that you can support a good user experience for any device or orientation"
+      },
+      {
+        "id": "MonochromeLauncherIcon",
+        "severity": "Warning",
+        "message": "The application adaptive icon is missing a monochrome tag"
+      }
+    ],
+    "release": [
+      {
+        "id": "ObsoleteLintCustomCheck",
+        "severity": "Warning",
+        "message": "Library lint checks reference invalid APIs; these checks **will be skipped**!\n\nLint found an issue registry (`androidx.compose.runtime.lint.RuntimeIssueRegistry`)\nwhich contains some references to invalid API:\norg.jetbrains.kotlin.analysis.api.session.KtAnalysisSessionProvider: org.jetbrains.kotlin.analysis.api.lifetime.KtLifetimeTokenFactory getTokenFactory()\n(Referenced from androidx/compose/runtime/lint/AutoboxingStateCreationDetector.class)\n\nTherefore, this lint check library is **not** included\nin analysis. This affects the following lint checks:\n`AutoboxingStateValueProperty`\n`AutoboxingStateCreation`\n`CoroutineCreationDuringComposition`\n`FlowOperatorInvokedInComposition`\n`ComposableLambdaParameterNaming`\n`ComposableLambdaParameterPosition`\n`ComposableNaming`\n`StateFlowValueCalledInComposition`\n`CompositionLocalNaming`\n`MutableCollectionMutableState`\n`ProduceStateDoesNotAssignValue`\n`RememberReturnType`\n`OpaqueUnitKey`\n`UnrememberedMutableState`\n\nTo use this lint check, upgrade to a more recent version\nof the library."
+      },
+      {
+        "id": "UnusedAttribute",
+        "severity": "Warning",
+        "message": "Attribute `dataExtractionRules` is only used in API level 31 and higher (current min is 26)"
+      },
+      {
+        "id": "GradleDependency",
+        "severity": "Warning",
+        "message": "A newer version of androidx.activity:activity-compose than 1.8.2 is available: 1.13.0"
+      },
+      {
+        "id": "SourceLockedOrientationActivity",
+        "severity": "Warning",
+        "message": "You should not lock orientation of your activities, so that you can support a good user experience for any device or orientation"
+      },
+      {
+        "id": "SourceLockedOrientationActivity",
+        "severity": "Warning",
+        "message": "You should not lock orientation of your activities, so that you can support a good user experience for any device or orientation"
+      },
+      {
+        "id": "MonochromeLauncherIcon",
+        "severity": "Warning",
+        "message": "The application adaptive icon is missing a monochrome tag"
+      }
+    ]
+  },
+  "same_certificate_as_0_1_0": true
+}
