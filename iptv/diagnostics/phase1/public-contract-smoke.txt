@@ -1,0 +1,2 @@
+Public contracts parse OK: entries=226, directory=32069, recognized=226, provisional=0, canonicalChannels=217, HTTP=64, HTTPS=162
+This parses downloaded public metadata and playlist snapshots. It does not test stream availability, decoding or playback on a phone.

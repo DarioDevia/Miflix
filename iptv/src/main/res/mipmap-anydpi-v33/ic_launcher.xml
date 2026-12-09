@@ -1,0 +1,1 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/iptv_icon_background" /><foreground android:drawable="@drawable/iptv_icon" /><monochrome android:drawable="@drawable/iptv_icon" /></adaptive-icon>

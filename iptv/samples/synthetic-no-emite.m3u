@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="SyntheticNews.ar" tvg-name="PRUEBA NO EMITE - Noticias" group-title="News" tvg-country="AR",PRUEBA NO EMITE - Noticias HD
+https://example.invalid/news.m3u8
+#EXTINF:-1 tvg-id="SyntheticMusic.ar" group-title="Music" tvg-country="AR",PRUEBA NO EMITE - Música
+https://example.invalid/music.m3u8
