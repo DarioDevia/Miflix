@@ -1,3 +1,8 @@
+# Actualización EXP-002C
+
+0.1.2-experimental / código 3. [Informe de recuperación HLS](exp002c-hls-recovery.md).
+Base EXP-002 conservada; EXP-002B continúa pendiente.
+
 # Versión actual: 0.1.1-experimental / código 2 — EXP-002
 
 La estabilización y sus resultados están en [exp002-stabilization.md](exp002-stabilization.md). Mantiene applicationId y certificado experimental de 0.1.0.

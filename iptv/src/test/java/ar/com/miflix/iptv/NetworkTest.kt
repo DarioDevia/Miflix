@@ -47,4 +47,12 @@ class NetworkTest {
         }
     }
 
+    @Test fun playbackTransportDoesNotRetry503BehindMedia3Policy() {
+        MockWebServer().use {plain->plain.start();plain.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After","0"));plain.enqueue(MockResponse().setBody("unexpected retry"))
+            val live=SafeNetwork.playbackClient(true);assertFalse(live.retryOnConnectionFailure)
+            live.newCall(Request.Builder().url(plain.url("/live")).build()).execute().use {assertEquals(503,it.code)}
+            assertEquals(1,plain.requestCount)
+        }
+    }
+
 }

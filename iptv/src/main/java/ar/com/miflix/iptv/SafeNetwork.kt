@@ -19,7 +19,14 @@ object SafeNetwork {
         return OkHttpClient.Builder().callTimeout(timeoutSeconds,TimeUnit.SECONDS).connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS)
             .followSslRedirects(false).followRedirects(true).addInterceptor(policy).addNetworkInterceptor(policy).build()
     }
-    fun playbackClient(allowHttp:Boolean=false)=client(allowHttp).newBuilder().callTimeout(0,TimeUnit.MILLISECONDS).build()
+    fun playbackClient(allowHttp:Boolean=false)=client(allowHttp).newBuilder()
+        .retryOnConnectionFailure(false).callTimeout(0,TimeUnit.MILLISECONDS)
+        .addNetworkInterceptor {chain->
+            val response=chain.proceed(chain.request())
+            // OkHttp 4.12 retries 503 + Retry-After: 0 even with retryOnConnectionFailure=false.
+            // A 1s transport floor suppresses that immediate duplicate; Media3 owns the retry.
+            if(response.code==503 && response.header("Retry-After")?.trim()=="0") response.newBuilder().header("Retry-After","1").build() else response
+        }.build()
     fun bounded(input:InputStream,limit:Int):ByteArray {
         val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
         while(true) {val n=input.read(buffer,0,minOf(buffer.size,limit+1-out.size()));if(n<0) break;out.write(buffer,0,n);require(out.size()<=limit) {"El recurso supera el tamaño permitido."}}
